@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Feelings Wheel Spin-To-Win!</title>
+<style>
+:root{--ink:#3a2f2a;--bg:#fdf8f1;--card:#ffffff;--line:#e8dccd}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--ink:#f3ebe1;--bg:#1f1b19;--card:#2a2522;--line:#4a403a}}
+:root[data-theme="dark"]{--ink:#f3ebe1;--bg:#1f1b19;--card:#2a2522;--line:#4a403a}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:Georgia,"Times New Roman",serif;background:var(--bg);color:var(--ink);min-height:100vh;padding:env(safe-area-inset-top,0px) 16px env(safe-area-inset-bottom,0px);display:flex;flex-direction:column;align-items:center}
+h1{font-size:clamp(1.6rem,4vw,2.2rem);margin:20px 0 4px;text-align:center}
+.sub{margin:0 0 14px;font-style:italic;opacity:.8;text-align:center;max-width:520px}
+.wrap{position:relative;width:min(92vw,460px);aspect-ratio:1}
+canvas{width:100%;height:100%;display:block}
+.pointer{position:absolute;top:-6px;left:50%;transform:translateX(-50%);width:0;height:0;border-left:16px solid transparent;border-right:16px solid transparent;border-top:30px solid var(--ink);z-index:2}
+button{margin-top:18px;font:inherit;font-size:1.1rem;padding:12px 36px;border:0;border-radius:999px;background:var(--ink);color:var(--bg);cursor:pointer}
+button:disabled{opacity:.5;cursor:default}
+.card{margin-top:22px;width:min(92vw,520px);background:var(--card);border:2px solid var(--line);border-radius:18px;padding:18px;display:none;gap:16px;align-items:flex-start;flex-wrap:wrap;box-shadow:0 4px 14px rgba(0,0,0,.08)}
+.card.show{display:flex}
+.animal{flex:0 0 160px;margin:0 auto;text-align:center}
+.animal svg{width:150px;height:150px}
+.animal-name{font-style:italic;font-size:.9rem;margin-top:2px}
+.txt{flex:1 1 230px}
+.txt h2{margin:0 0 6px;font-size:1.6rem}
+.tag{display:inline-block;font-size:.8rem;padding:2px 10px;border-radius:999px;color:#fff;margin-bottom:8px}
+.txt p{margin:0;line-height:1.55}
+.verse{margin-top:26px;max-width:520px;text-align:center;font-size:.95rem;opacity:.85}
+</style>
+</head>
+<body>
+<h1>Feelings Wheel</h1>
+<p class="sub">Spin the wheel, meet the feeling that lands, and let it have its moment.</p>
+<div class="wrap">
+  <div class="pointer"></div>
+  <canvas id="wheel" width="920" height="920"></canvas>
+</div>
+<button id="spin">Spin</button>
+<div class="card" id="card">
+  <div class="animal"><div id="animal"></div><div class="animal-name" id="animalName"></div></div>
+  <div class="txt"><span class="tag" id="tag"></span><h2 id="fname"></h2><p id="fdef"></p></div>
+</div>
+<p class="verse">'The LORD is nigh unto them that are of a broken heart; and saveth such as be of a contrite spirit.' Psalm 34:18</p>
+
+<script>
+const GROUPS = {
+  joy:      {label:'Joy',      color:'#e9b824'},
+  love:     {label:'Love',     color:'#e87fa0'},
+  surprise: {label:'Surprise', color:'#4ea3c9'},
+  anger:    {label:'Anger',    color:'#d9534f'},
+  fear:     {label:'Fear',     color:'#7e6bc4'},
+  sadness:  {label:'Sadness',  color:'#4a7fb5'},
+  disgust:  {label:'Disgust',  color:'#5a9e6f'},
+  tired:    {label:'Tired',    color:'#8c7b5f'}
+};
+
+// [name, group, animal, body, inner, ears, eyes, mouth, brows, blush, definition]
+const FEELINGS = [
+ ['Happy','joy','Puppy','#d9a066','#f6d2a0','round','dot','smile',null,1,
+  "Happy is a bright, warm gladness of heart. It rises when something good is present or expected, like a kind word, a sunrise, or a child's laughter. Happiness often depends on circumstances, while joy can remain even when circumstances do not. Scripture treats joy as a fruit of the Spirit (Galatians 5:22), so a happy moment is worth noticing and thanking God for."],
+ ['Content','joy','Kitten','#a9a9b8','#e8c5d0','pointy','closed','smile',null,1,
+  "Content describes a quiet, settled satisfaction, being at rest with what you have and where you are. It is calmer than happy and less restless than wanting more. Paul wrote that he had learned, 'in whatsoever state I am, therewith to be content' (Philippians 4:11). Contentment is not complacency; it rests in God's provision while still working faithfully."],
+ ['Hopeful','joy','Bunny','#f7e1ea','#f5a6bd','long','big','smile',null,1,
+  "Hopeful means expecting that something good can still come, even when the present is uncertain. Hope looks forward and holds onto a promise. Romans 15:13 calls God 'the God of hope.' Unlike wishful thinking, biblical hope rests on a trustworthy Person rather than on wishing alone, so it can steady us through waiting."],
+ ['Proud','joy','Fox','#f08a4b','#fff3e0','pointy','closed','smile',null,0,
+  "Proud describes a warm satisfaction in a worthy accomplishment, or in someone else's good work. Pleasure in a job done well is not wrong, but Scripture warns that 'pride goeth before destruction' (Proverbs 16:18). The heart question is where the credit finally rests. Gratitude to the Giver keeps a good feeling from becoming a sinful one."],
+ ['Peaceful','joy','Panda','#f4f4f4','#2b2320','round','closed','smile',null,1,
+  "Peaceful is a calm, undisturbed inner state, free from turmoil even when surrounding conditions are not. Philippians 4:7 speaks of 'the peace of God, which passeth all understanding.' Peace is often a fruit of trust rather than a result of ideal circumstances, and it can be cultivated through prayer, rest, and quiet time with the Lord."],
+ ['Loving','love','Bear Cub','#9c6b43','#d7b08a','round','dot','smile',null,1,
+  "Loving describes warm, outward-facing affection that seeks the good of another. It is more than a pleasant feeling. First Corinthians 13 describes love as patient and kind, and it is proven by faithful action over time. Feelings of love are a gift, but love shows itself in service, kindness, and sacrifice."],
+ ['Grateful','love','Lamb','#f3ead7','#e8c9b0','round','closed','smile',null,1,
+  "Grateful is the sense of thankfulness for a gift or kindness received, directed toward God and the people He uses. Gratitude recognizes that good things are not owed to us. First Thessalonians 5:18 instructs us to give thanks 'in every thing.' Gratitude tends to soften the heart and shift attention from what is lacking to what has been given."],
+ ['Amazed','surprise','Owl','#b58a5c','#efd9b5','pointy','big','o',null,0,
+  "Amazed is a strong, wondering surprise at something remarkable. It often answers beauty, skill, or unexpected goodness. Amazement can turn the heart toward worship when it notices the wonder of creation or of God's works. Because it can pass quickly, it helps to name what caused it so the wonder is not lost."],
+ ['Startled','surprise','Mouse','#bfbfc8','#f5b7c4','round','big','o',null,0,
+  "Startled is a sudden jolt caused by something unexpected, often with a brief racing heart or a quick pull-back of the body. It is an involuntary alarm response that usually fades once the cause is understood. Unlike lasting fear, startle is brief and tied to a specific moment, so a slow breath and a look at what happened often settle it."],
+ ['Confused','surprise','Sloth','#a7966e','#d6c9a4','none','dot','wavy','worried',0,
+  "Confused means uncertainty about what is happening, what something means, or what to do next. It often signals missing information, competing ideas, or mental overload. Naming confusion is useful because it invites questions and a pause. James 1:5 encourages anyone who lacks wisdom to ask of God, who giveth liberally, so confusion can become a prayer."],
+ ['Angry','anger','Raccoon','#8d8d94','#3b3b40','round','dot','frown','angry',0,
+  "Angry is a strong response to a perceived wrong, threat, or injustice. Anger itself is not always sinful, since Ephesians 4:26 says 'Be ye angry, and sin not,' but it becomes harmful when it leads to revenge, cruelty, or bitterness. Anger often signals that something important has been violated, and it invites prayerful reflection before any action is taken."],
+ ['Frustrated','anger','Penguin','#3a3f4c','#ffffff','none','dot','wavy','angry',0,
+  "Frustrated describes the tension of being blocked from a goal, plan, or desire. It is often a mix of irritation and helplessness that arises when effort does not produce the expected result. Frustration can be a signal to pause, reassess, and bring the obstacle honestly before God, rather than venting it on the people nearby."],
+ ['Irritable','anger','Wolf Pup','#7d8794','#d6dde5','pointy','dot','frown','angry',0,
+  "Irritable means being easily provoked, short-tempered, or on edge. It often appears when a person is tired, hungry, overloaded, or in pain. It is usually a low, recurring irritation rather than a single flash of anger. Proverbs 15:1 observes that 'a soft answer turneth away wrath,' and honest rest and care for the body often ease it."],
+ ['Resentful','anger','Turtle','#6fae6c','#b8e0b4','none','closed','frown',null,0,
+  "Resentful describes a lingering sense of injury or unfairness that is held onto over time. Unlike a quick flash of anger, resentment replays the hurt and nurses the grievance. Hebrews 12:15 warns against a 'root of bitterness springing up.' Naming resentment honestly is the first step toward forgiveness, which entrusts the debt to God."],
+ ['Scared','fear','Frog','#5fbf78','#c5efcf','none','big','o','worried',0,
+  "Scared is fear in response to a perceived danger, often felt in the body as tension, racing thoughts, or an urge to escape. Fear is a God-given alarm that can protect us. Psalm 56:3 says, 'What time I am afraid, I will trust in thee.' Fear can be honored, named, and brought to God rather than hidden or obeyed blindly."],
+ ['Anxious','fear','Worried Puppy','#d9a066','#f6d2a0','round','dot','wavy','worried',0,
+  "Anxious describes worry that dwells on an uncertain future or on what might go wrong. It often includes restlessness, overthinking, and difficulty relaxing. Philippians 4:6 instructs believers to be careful for nothing, but to make requests known to God in prayer with thanksgiving. Anxiety is a signal to lay burdens down and take the next faithful step."],
+ ['Helpless','fear','Lamb','#f3ead7','#e8c9b0','round','dot','frown','worried',0,
+  "Helpless describes feeling unable to change a situation or to protect oneself or others. It can arise after loss, illness, or a crisis beyond our control. Helplessness is painful, yet God's strength is 'made perfect in weakness' (2 Corinthians 12:9). Seeking practical help from people and turning to the Lord together is wise and honest."],
+ ['Sad','sadness','Penguin','#3a3f4c','#ffffff','none','dot','frown',null,0,
+  "Sad is a feeling of sorrow, heaviness, or loss. It may come from disappointment, grief, or a sense that something precious is gone. Sadness is part of living in a fallen world, and Jesus Himself was 'a man of sorrows' (Isaiah 53:3). Psalm 34:18 offers comfort: 'The LORD is nigh unto them that are of a broken heart.'"],
+ ['Lonely','sadness','Owl','#b58a5c','#efd9b5','pointy','closed','frown',null,0,
+  "Lonely describes an aching sense of disconnection, even when others are nearby. Loneliness concerns the quality of connection, not simply the number of people. God noted early that 'it is not good that the man should be alone' (Genesis 2:18), because we were made for community. Loneliness is a signal to reach out to others and to remember that the Lord is near."],
+ ['Disappointed','sadness','Panda','#f4f4f4','#2b2320','round','dot','frown',null,0,
+  "Disappointed is the letdown felt when expectations are not met. It often follows an investment of hope in a person, plan, or outcome. Disappointment can be honest and healthy when it is brought to God and held with trust that His counsel stands, even when it differs from our own (Proverbs 19:21)."],
+ ['Guilty','sadness','Bunny','#f7e1ea','#f5a6bd','long','dot','wavy','worried',1,
+  "Guilty is the awareness of having done wrong, a sense of responsibility for a fault. Healthy guilt, given by conscience and the Spirit, leads to repentance and confession. David wrote, 'I acknowledged my sin unto thee... and thou forgavest the iniquity of my sin' (Psalm 32:5). Guilt becomes unhealthy when it lingers after forgiveness has been received."],
+ ['Disgusted','disgust','Frog','#5fbf78','#c5efcf','none','closed','wavy',null,0,
+  "Disgusted is a strong revulsion toward something offensive, unclean, or morally repugnant. It is a protective response that tells us to turn away. A believer can hate what is evil while still loving the person caught in it. Philippians 4:8 directs the mind toward whatsoever things are true, honest, just, and pure."],
+ ['Repelled','disgust','Fox','#f08a4b','#fff3e0','pointy','dot','wavy','angry',0,
+  "Repelled describes a strong pull away from something, as if it is pushing you back. It is related to disgust but is often less intense and more about being unwilling to draw close. A repelled response can be a healthy boundary, prompting wise choices about relationships, media, and places that do not honor God."],
+ ['Tired','tired','Sloth','#a7966e','#d6c9a4','none','closed','smile',null,0,
+  "Tired is weariness of body, mind, or spirit that signals a need for rest. Physical fatigue, including the fatigue of a chronic illness, can leave the whole person feeling depleted. The Lord invites the weary: 'Come unto me, all ye that labour and are heavy laden, and I will give you rest' (Matthew 11:28). Resting is not weakness; it is wisdom and obedience."]
+];
+
+// ---------- Animal caricature renderer ----------
+function animalSVG(f){
+  const [name,group,animal,b,i,ears,eyes,mouth,brows,blush] = f;
+  let e='';
+  if(ears==='round') e=`<circle cx="58" cy="62" r="24" fill="${b}"/><circle cx="142" cy="62" r="24" fill="${b}"/><circle cx="58" cy="62" r="13" fill="${i}"/><circle cx="142" cy="62" r="13" fill="${i}"/>`;
+  else if(ears==='pointy') e=`<path d="M62 78 L52 22 L96 60 Z" fill="${b}"/><path d="M138 78 L148 22 L104 60 Z" fill="${b}"/>`;
+  else if(ears==='long') e=`<ellipse cx="78" cy="38" rx="15" ry="38" fill="${b}"/><ellipse cx="122" cy="38" rx="15" ry="38" fill="${b}"/><ellipse cx="78" cy="38" rx="7" ry="28" fill="${i}"/><ellipse cx="122" cy="38" rx="7" ry="28" fill="${i}"/>`;
+  let y;
+  if(eyes==='closed') y=`<path d="M68 106 Q78 96 88 106 M112 106 Q122 96 132 106" stroke="#2b2320" stroke-width="4" fill="none" stroke-linecap="round"/>`;
+  else if(eyes==='big') y=`<circle cx="78" cy="104" r="12" fill="#2b2320"/><circle cx="122" cy="104" r="12" fill="#2b2320"/><circle cx="82" cy="100" r="4" fill="#fff"/><circle cx="126" cy="100" r="4" fill="#fff"/>`;
+  else y=`<circle cx="78" cy="104" r="7" fill="#2b2320"/><circle cx="122" cy="104" r="7" fill="#2b2320"/>`;
+  const mp={smile:'M84 128 Q100 146 116 128', frown:'M84 142 Q100 124 116 142', wavy:'M80 134 Q90 126 100 134 T120 134'};
+  let m = mouth==='o' ? `<circle cx="100" cy="138" r="7" fill="#2b2320"/>` : `<path d="${mp[mouth]}" stroke="#2b2320" stroke-width="4" fill="none" stroke-linecap="round"/>`;
+  let w='';
+  if(brows==='angry') w=`<path d="M64 86 L88 96 M136 86 L112 96" stroke="#2b2320" stroke-width="5" stroke-linecap="round"/>`;
+  else if(brows==='worried') w=`<path d="M66 96 L88 86 M134 96 L112 86" stroke="#2b2320" stroke-width="4" stroke-linecap="round"/>`;
+  const k = blush ? `<circle cx="60" cy="124" r="9" fill="#ff8fa3" opacity=".45"/><circle cx="140" cy="124" r="9" fill="#ff8fa3" opacity=".45"/>` : '';
+  return `<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" aria-label="${animal}">
+    <ellipse cx="100" cy="182" rx="46" ry="14" fill="${b}"/>${e}
+    <circle cx="100" cy="112" r="60" fill="${b}"/>${y}${w}${k}${m}</svg>`;
+}
+
+// ---------- Wheel ----------
+const canvas = document.getElementById('wheel');
+const ctx = canvas.getContext('2d');
+const W = canvas.width, H = canvas.height, CX = W/2, CY = H/2, R = W/2 - 8;
+const N = FEELINGS.length, STEP = 360 / N;
+let rot = 0, spinning = false;
+
+function draw(){
+  ctx.clearRect(0,0,W,H);
+  for(let i=0;i<N;i++){
+    const a0 = (-90 + i*STEP + rot) * Math.PI/180;
+    const a1 = (-90 + (i+1)*STEP + rot) * Math.PI/180;
+    ctx.beginPath();
+    ctx.moveTo(CX,CY);
+    ctx.arc(CX,CY,R,a0,a1);
+    ctx.closePath();
+    ctx.fillStyle = GROUPS[FEELINGS[i][1]].color;
+    ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    const mid = (a0+a1)/2;
+    ctx.save();
+    ctx.translate(CX + Math.cos(mid)*R*0.6, CY + Math.sin(mid)*R*0.6);
+    ctx.rotate(mid + (Math.cos(mid) < 0 ? Math.PI : 0));
+    ctx.fillStyle = '#2b2320';
+    ctx.font = 'bold 26px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(FEELINGS[i][0], 0, 0);
+    ctx.restore();
+  }
+  ctx.beginPath();
+  ctx.arc(CX,CY,62,0,Math.PI*2);
+  ctx.fillStyle = '#fdf8f1';
+  ctx.fill();
+}
+
+function winnerIndex(){
+  const x = (((-rot) % 360) + 360) % 360;
+  return Math.floor(x / STEP) % N;
+}
+
+function showResult(idx){
+  const f = FEELINGS[idx];
+  const g = GROUPS[f[1]];
+  document.getElementById('animal').innerHTML = animalSVG(f);
+  document.getElementById('animalName').textContent = f[2];
+  const tag = document.getElementById('tag');
+  tag.textContent = g.label;
+  tag.style.background = g.color;
+  document.getElementById('fname').textContent = f[0];
+  document.getElementById('fdef').textContent = f[10];
+  const card = document.getElementById('card');
+  card.classList.add('show');
+  card.scrollIntoView({behavior:'smooth', block:'nearest'});
+}
+
+function spin(){
+  if(spinning) return;
+  spinning = true;
+  const btn = document.getElementById('spin');
+  btn.disabled = true;
+  document.getElementById('card').classList.remove('show');
+
+  const idx = Math.floor(Math.random()*N);
+  const rot0 = rot;
+  const target = -(idx + 0.5) * STEP;
+  const base = (((target - rot0) % 360) + 360) % 360;
+  const jitter = (Math.random() - 0.5) * STEP * 0.6;
+  const end = rot0 + 360*6 + base + jitter;
+  const dur = 4800, t0 = performance.now();
+  const ease = t => 1 - Math.pow(1 - t, 4);
+
+  function frame(now){
+    const t = Math.min(1, (now - t0) / dur);
+    rot = rot0 + (end - rot0) * ease(t);
+    draw();
+    if(t < 1){
+      requestAnimationFrame(frame);
+    } else {
+      spinning = false;
+      btn.disabled = false;
+      showResult(winnerIndex());
+    }
+  }
+  requestAnimationFrame(frame);
+}
+
+document.getElementById('spin').addEventListener('click', spin);
+draw();
+</script>
+</body>
+</html>
